@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>执行台 - 个险新核心 数据补录控制台</title>
+  <link rel="stylesheet" href="css/app.css">
+  <script src="js/theme.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/><path d="M4 11.5v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg></span>
+      <span class="name">个险新核心 <span>数据补录控制台</span><span class="sub">DATA PATCH CONSOLE · INTRANET ONLY</span></span>
+    </div>
+    <div class="user-area">
+      <span class="demo-chip">演示模式</span>
+      <span class="user-chip"><span class="dot"></span><span id="whoami">-</span></span>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="切换主题">
+        <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4m11.4-11.4 1.4-1.4"/></svg>
+      </button>
+      <a id="adminLink" class="nav-link hidden" href="admin.html">管理后台</a>
+      <button id="logoutBtn" type="button">退出登录</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-head">
+      <div><h1>数据补录执行台</h1><p>编写脚本、选择目标库、执行并追踪结果</p></div>
+      <span class="badge info">所有操作均记录审计日志</span>
+    </div>
+
+    <div class="grid">
+      <div class="stack">
+        <section class="card">
+          <div class="card-head"><h2>SQL 补录脚本</h2><span class="badge muted">单事务 · 失败回滚</span></div>
+          <p class="hint">仅允许 INSERT / UPDATE / DELETE。UPDATE 与 DELETE 必须带 WHERE 条件，多语句在同一事务中执行。</p>
+          <p class="hint" id="rowLimitHint">UPDATE / DELETE 行数上限加载中…</p>
+
+          <div class="db-picker">
+            <label for="dbSelect">目标数据库</label>
+            <select id="dbSelect"><option value="">加载中…</option></select>
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/><path d="M4 11.5v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>
+          </div>
+
+          <div class="editor-shell" id="editorShell">
+            <div class="editor-toolbar">
+              <div class="left">
+                <span class="lang">SQL</span><span>Oracle 11g</span>
+              </div>
+              <div class="row tight">
+                <button id="formatBtn" class="subtle" type="button" title="关键字大写、子句换行、长列表折行（Ctrl+Shift+F）">格式化</button>
+                <button id="undoFormatBtn" class="subtle hidden" type="button" title="恢复格式化之前的内容">撤销格式化</button>
+                <span class="guard-pill state-idle" id="guardPill">待输入</span>
+                <span id="charCount">0 / 8000</span>
+              </div>
+            </div>
+            <div class="editor-body">
+              <pre class="sql-highlight" id="sqlHighlight" aria-hidden="true"></pre>
+              <textarea id="sqlInput" rows="12" spellcheck="false" placeholder="UPDATE demo_order SET status = 'CLOSED' WHERE order_no = 'SO20261130001';"></textarea>
+            </div>
+          </div>
+
+          <div class="row mt">
+            <button id="executeBtn" class="primary" type="button" disabled>
+              执行脚本
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 4 12 8-12 8V4Z"/></svg>
+            </button>
+            <span class="small muted">Ctrl + Enter</span>
+            <span class="spacer"></span>
+            <button id="exampleBtn" type="button">
+              <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/></svg>
+              补录示例
+            </button>
+            <button id="exampleQueryBtn" type="button">查询示例</button>
+            <button id="clearBtn" type="button">清空</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2>执行结果</h2><span class="badge muted">实时反馈</span></div>
+          <p class="hint" id="resultHint">提交后在此显示执行结果与请求号，可凭请求号在审计记录中定位。</p>
+          <div id="resultBox" class="notice ok hidden"></div>
+          <div id="errorBox" class="notice error hidden"></div>
+
+          <div id="queryBox" class="hidden">
+            <div class="query-bar">
+              <span id="queryMeta" class="small muted"></span>
+              <span class="spacer"></span>
+              <button id="qPrev" class="subtle" type="button" disabled>上一页</button>
+              <span id="qPage" class="small muted">第 1 页</span>
+              <button id="qNext" class="subtle" type="button" disabled>下一页</button>
+            </div>
+            <div class="table-wrap result-wrap">
+              <table class="result-table">
+                <thead id="queryHead"></thead>
+                <tbody id="queryBody"></tbody>
+              </table>
+            </div>
+            <p class="hint" id="queryHint"></p>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>我的执行记录</h2>
+            <div class="card-tools">
+              <span class="badge muted">长 SQL 只显示前 3 行，点「查看」看全文</span>
+              <button id="refreshBtn" class="subtle" type="button">刷新</button>
+              <button id="exportBtn" class="subtle" type="button" title="按当前筛选条件导出 CSV（含完整 SQL 原文）">导出 CSV</button>
+            </div>
+          </div>
+          <div class="filters">
+            <div><label for="fStatus">状态</label><select id="fStatus"><option value="">全部</option><option value="SUCCESS">成功</option><option value="FAILED">失败</option><option value="BLOCKED">已阻断</option></select></div>
+            <div><label for="fType">类型</label><select id="fType"><option value="">全部</option><option value="SELECT">SELECT</option><option value="INSERT">INSERT</option><option value="UPDATE">UPDATE</option><option value="DELETE">DELETE</option></select></div>
+            <div><label for="fDb">数据库</label><select id="fDb"><option value="">全部</option></select></div>
+            <div><label for="fFrom">开始日期</label><input id="fFrom" type="date"></div>
+            <div><label for="fTo">结束日期</label><input id="fTo" type="date"></div>
+            <div><label for="fKeyword">SQL 关键字</label><input id="fKeyword" type="text" maxlength="100" placeholder="包含…（回车查询）"></div>
+            <div class="actions">
+              <button id="filterBtn" class="primary" type="button">查询</button>
+              <button id="resetBtn" type="button">重置</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="audit-table">
+              <thead><tr><th>时间</th><th>数据库</th><th>SQL</th><th>类型</th><th>状态</th><th class="num">行数</th><th class="num">耗时</th><th>来源IP</th><th>详情</th></tr></thead>
+              <tbody id="logRows"><tr class="empty-row"><td colspan="9">暂无记录</td></tr></tbody>
+            </table>
+          </div>
+          <div class="pager">
+            <label for="pageSize" class="small muted">每页</label>
+            <select id="pageSize">
+              <option value="10">10 条</option>
+              <option value="20">20 条</option>
+              <option value="50">50 条</option>
+              <option value="100">100 条</option>
+            </select>
+            <button id="prevPage" type="button">上一页</button>
+            <span id="pageInfo">第 1 页 / 共 0 条</span>
+            <button id="nextPage" type="button">下一页</button>
+          </div>
+        </section>
+      </div>
+
+      <aside class="stack">
+        <section class="card">
+          <div class="card-head"><h2>提交前检查</h2><span class="badge info">前端预检</span></div>
+          <p class="hint">输入时即时校验；服务端会再次强制校验，前端阻断不能替代服务端规则。</p>
+          <div id="guardBox" class="notice warn">尚未输入 SQL</div>
+          <div id="stmtList"></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>安全规则</h2></div>
+          <ul class="check-list">
+            <li><span class="tick">1</span><span>拒绝 DROP / ALTER / TRUNCATE / SELECT 等非补录语句</span></li>
+            <li><span class="tick">2</span><span>阻断无 WHERE 的 UPDATE / DELETE</span></li>
+            <li><span class="tick">3</span><span>阻断 WHERE 1=1 等恒真条件</span></li>
+            <li><span class="tick">4</span><span>忽略字符串与注释中的伪关键字</span></li>
+            <li><span class="tick">5</span><span>单次最多 20 条语句、8000 字符</span></li>
+            <li><span class="tick">6</span><span>执行人、SQL、结果、IP 全量留痕</span></li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script src="js/sqlformat.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/sqlguard-client.js"></script>
+  <script src="js/console.js"></script>
+</body>
+</html>

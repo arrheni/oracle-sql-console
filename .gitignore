@@ -1,0 +1,23 @@
+# 编译产物（由 bin/build.sh 生成）
+classes/
+
+# 真实配置（只提交 app.properties.example）
+config/app.properties
+
+# Oracle JDBC 驱动：有分发许可限制，需自行放入（见 lib/README.txt）
+lib/ojdbc8.jar
+
+# WorkBuddy 项目数据（记忆、调试截图），非项目交付物
+.workbuddy/
+
+# 备份与临时文件
+*.bak
+*.bak.*
+*~
+_tmp*
+*.orig
+
+# 系统与编辑器文件
+.DS_Store
+Thumbs.db
+*.swp

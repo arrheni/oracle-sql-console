@@ -1,0 +1,17 @@
+# Shell 脚本在 Linux 部署时必须保持 LF，否则 bash 会因 \r 执行失败
+bin/*.sh text eol=lf
+
+# 源码与配置统一 LF，避免跨平台差异
+*.java   text eol=lf
+*.js     text eol=lf
+*.css    text eol=lf
+*.html   text eol=lf
+*.sql    text eol=lf
+*.md     text eol=lf
+*.sh     text eol=lf
+*.example text eol=lf
+*.txt    text eol=lf
+
+# 二进制资源交给 git 自动判断，不做换行转换
+*.png binary
+*.jar binary

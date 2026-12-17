@@ -1,0 +1,91 @@
+# 复制为 app.properties 后按内网实际环境修改。
+# 每个配置项都支持环境变量覆盖：APP_DB_PASSWORD、APP_SERVER_PORT 等（键名点号转下划线并大写）。
+
+server.host=0.0.0.0
+server.port=8080
+
+# 元数据库：用户表、审计表所在库（执行脚本不需要连这个库时也要配置）
+db.url=jdbc:oracle:thin:@//127.0.0.1:1521/orcl
+db.user=DMLCONSOLE
+db.password=CHANGE_ME
+db.pool.size=8
+db.driver.jar=lib/ojdbc8.jar
+
+# 用户可选择的目标数据库列表；逗号分隔，名称只允许字母数字下划线横线。
+# 不配置 databases 时自动使用上面的 db.* 作为唯一目标（名称 default）。
+# databases=ORCL,HRPROD
+# target.ORCL.label=生产库 ORCL
+# target.ORCL.url=jdbc:oracle:thin:@//10.0.0.11:1521/orcl
+# target.ORCL.user=DML_RUNNER
+# target.ORCL.password=CHANGE_ME
+# target.HRPROD.label=HR 生产库
+# target.HRPROD.url=jdbc:oracle:thin:@//10.0.0.12:1521/hrprod
+# target.HRPROD.user=DML_RUNNER
+# target.HRPROD.password=CHANGE_ME
+# target.pool.size=8
+
+# 单条 SQL 语句执行超时（秒）
+db.query.timeout.seconds=30
+
+# SELECT 查询结果：每页行数（前端默认翻页大小）与单页上限（防止把百万行拉回浏览器）
+query.page.size=200
+query.max.rows=2000
+
+# JDBC 网络超时（毫秒）：数据库不可达时避免启动/请求长时间卡住
+db.connect.timeout.ms=5000
+# socket 读超时：每次等待数据库返回的最长时间。
+# 必须大于上面的 db.query.timeout.seconds（秒）+ 5000ms，否则大表 DML 会被 socket 层先掐断，
+# 报「IO 错误: Socket read timed out」而不是可控的语句超时。
+# 程序启动时会自动把过小的值提升到 db.query.timeout.seconds*1000+5000，并在日志里打印 [WARN]。
+db.read.timeout.ms=35000
+
+# 会话有效期（分钟）；内网工具默认 8 小时
+security.session.ttl.minutes=480
+security.cookie.name=DSC_SESSION
+security.cookie.secure=false
+security.csrf.header=X-Requested-With
+security.csrf.value=XMLHttpRequest
+
+# 会话回查间隔（秒）：每个请求都会确认账号是否仍启用、角色是否已变更。
+# 窗口内复用上次结果，避免每个请求多一次数据库往返；管理员通过接口禁用账号/改角色/重置口令
+# 会立即失效该用户全部会话，不受这个窗口影响。设为 0 表示每个请求都回查。
+security.session.recheck.seconds=30
+
+# 登录防爆破：同一「用户名 + 来源 IP」连续失败达到阈值后临时锁定（0 表示关闭）。
+# 失败与成功都会写入 APP_LOGIN_LOG；返回给客户端的提示统一为「用户名或密码错误」，
+# 真实原因只进审计与日志，避免账号枚举。
+security.login.max.failures=5
+security.login.lock.minutes=10
+
+# 可信反向代理：逗号分隔的直连代理地址，支持精确 IPv4 与 CIDR（如 127.0.0.1,10.0.0.0/8）。
+# 只有直连来源在名单内才采信 X-Forwarded-For，且从右往左取第一个非代理地址；
+# 留空（默认）表示不信任任何代理，一律用 TCP 远端地址——可防止伪造 XFF 绕过登录锁定、
+# 污染审计来源 IP。仅当应用确实部署在反向代理之后时才需要配置，且只填代理本身的地址。
+security.trusted.proxies=
+
+# 审计保留：定期把过期记录搬到 APP_EXEC_LOG_ARCHIVE（搬迁而非删除，SQL 原文仍可查）。
+# 需要先执行 sql/003_security_retention.sql（全新环境执行 001_init.sql 已包含）。
+audit.retention.enabled=true
+audit.retention.days=180
+# 定时任务间隔（小时）；0 表示只保留手动触发接口 POST /api/admin/maintenance/archive
+audit.retention.interval.hours=24
+# 每批条数（上限 500）与单次最多处理批次数，剩余留待下次，避免一次归档占住过多 undo
+audit.retention.batch.size=500
+audit.retention.max.batches=200
+
+# 导出 CSV 单次最多行数（超出部分静默截断，缩小筛选范围后重新导出）
+audit.export.max.rows=5000
+
+# 输入边界限制
+limits.body.max.bytes=65536
+limits.sql.max.chars=8000
+limits.sql.max.statements=20
+
+# 阻断 WHERE 1=1 这类恒真条件（推荐 true）
+exec.block.tautology.where=true
+
+# 单次提交中 UPDATE / DELETE 允许变更的最大行数；超过即阻断并整体回滚（0 表示不限制）
+# 按「单条语句」和「本次提交累计」双重判定，拆成多条小语句同样会被拦下。
+exec.max.affected.rows=50
+
+log.level=INFO
