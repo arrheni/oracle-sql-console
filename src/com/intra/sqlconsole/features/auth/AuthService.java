@@ -66,6 +66,42 @@ public final class AuthService {
         sessions.invalidate(token);
     }
 
+    /**
+     * 用户自助修改口令：必须校验旧口令，新口令通过强度校验后更新哈希。
+     *
+     * <p>成功后失效该用户全部会话（含当前会话），前端会引导重新登录——
+     * 避免改密后仍用旧口令建立的会话继续操作。旧口令错误不计入登录防爆破计数，
+     * 因为请求本身已通过会话认证，与暴力破解登录是不同威胁模型。
+     *
+     * @param username     当前登录用户（取自会话，不接受前端传入）
+     * @param oldPassword  旧口令
+     * @param newPassword  新口令
+     * @param clientIp     来源 IP，仅用于审计
+     * @return 失效的会话数
+     */
+    public int changePassword(String username, String oldPassword, String newPassword, String clientIp) {
+        Map<String, Object> user = UserRepository.findByUsername(username);
+        if (user == null) {
+            throw new AppException(ErrorCode.UNAUTHORIZED, "账号不存在或已被禁用");
+        }
+        if (!"Y".equals(String.valueOf(user.get("is_enabled")))) {
+            throw new AppException(ErrorCode.UNAUTHORIZED, "账号已被禁用");
+        }
+        if (!PasswordHasher.verify(oldPassword, String.valueOf(user.get("password_hash")))) {
+            logger.warn("password_change_rejected", StructuredLogger.fields(
+                    "username", username, "clientIp", clientIp, "reason", "旧口令错误"));
+            throw new AppException(ErrorCode.UNAUTHORIZED, "原密码不正确");
+        }
+        if (oldPassword.equals(newPassword)) {
+            throw AppException.validation("新密码不能与原密码相同");
+        }
+        UserRepository.updatePassword(username, PasswordHasher.hash(newPassword));
+        int killed = sessions.invalidateByUsername(username);
+        logger.info("password_changed", StructuredLogger.fields(
+                "username", username, "clientIp", clientIp, "sessionsInvalidated", killed));
+        return killed;
+    }
+
     private void reject(String username, String clientIp, String reason) {
         guard.recordFailure(username, clientIp);
         audit(username, clientIp, false, reason);

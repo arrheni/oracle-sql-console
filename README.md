@@ -111,7 +111,7 @@ export NLS_LANG=AMERICAN_AMERICA.AL32UTF8
 sqlplus DMLCONSOLE/强密码@//127.0.0.1:1521/orcl @/opt/oracle-dml-console/sql/001_init.sql
 ```
 
-默认管理员：`admin / Admin@123456`。**首次登录后立即在管理后台修改密码。**
+默认管理员：`admin / Admin@123456`。**首次登录后立即通过右上角「修改密码」自助改密。**
 
 已有旧版本审计表需要升级时（新增 `DB_NAME` 与 `RUNNING` 状态），执行：
 
@@ -219,6 +219,7 @@ sudo firewall-cmd --reload
 |---|---|---|---|
 | POST | `/api/auth/login` | 公开 | 登录，下发会话 Cookie |
 | POST | `/api/auth/logout` | 用户 | 退出 |
+| POST | `/api/auth/change-password` | 用户 | 自助改密：校验旧口令与新口令强度，成功后失效该用户全部会话并要求重新登录 |
 | GET | `/api/auth/me` | 用户 | 当前身份 |
 | GET | `/api/databases` | 用户 | 可选目标库列表、默认值与查询分页参数（`queryPageSize` / `queryMaxRows`） |
 | POST | `/api/execute` | 用户 | 执行 SQL，body: `{ "db": "ORCL", "sql": "...", "page": 1, "pageSize": 200 }`；`page/pageSize` 仅对 SELECT 生效；成功时返回 `logId`（审计主键） |

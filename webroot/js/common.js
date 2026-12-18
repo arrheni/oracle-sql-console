@@ -137,6 +137,7 @@
       var me = { username: 'admin', displayName: '系统管理员', role: 'ADMIN' };
       if (clean === '/api/auth/login') return { ok: true, user: me };
       if (clean === '/api/auth/logout') return { ok: true };
+      if (clean === '/api/auth/change-password') return { passwordChanged: true, sessionsInvalidated: 1 };
       if (clean === '/api/auth/me') return me;
       if (clean === '/api/databases') return { items: databases, default: 'ORCL',
         queryPageSize: 200, queryMaxRows: 2000, maxWriteRows: 50 };
@@ -637,6 +638,57 @@
     } catch (e) {
       return null;
     }
+  };
+
+  /**
+   * 修改当前用户密码：弹出表单，校验两次输入一致与基本强度，
+   * 成功后会话已由服务端失效，前端清 cookie 并跳转登录页。
+   */
+  window.showChangePassword = async function () {
+    var mask = document.createElement('div');
+    mask.className = 'modal-mask';
+    mask.innerHTML = '<div class="modal">' +
+      '<h2>修改密码</h2>' +
+      '<div class="form-grid">' +
+      '<label>原密码<input type="password" data-field="old" autocomplete="current-password" maxlength="128"></label>' +
+      '<label>新密码<input type="password" data-field="new" autocomplete="new-password" maxlength="128"></label>' +
+      '<label>确认新密码<input type="password" data-field="confirm" autocomplete="new-password" maxlength="128"></label>' +
+      '</div>' +
+      '<p class="hint">密码 10-128 位，须同时包含字母和数字。修改后需要重新登录。</p>' +
+      '<div class="actions"><button type="button" data-act="cancel">取消</button>' +
+      '<button type="button" class="primary" data-act="ok">确认修改</button></div>' +
+      '</div>';
+    document.body.appendChild(mask);
+    var oldEl = mask.querySelector('[data-field="old"]');
+    oldEl.focus();
+
+    return new Promise(function (resolve) {
+      function done(value) { mask.remove(); resolve(value); }
+      mask.querySelector('[data-act="cancel"]').addEventListener('click', function () { done(false); });
+      mask.querySelector('[data-act="ok"]').addEventListener('click', async function () {
+        var oldPwd = oldEl.value;
+        var newPwd = mask.querySelector('[data-field="new"]').value;
+        var confirmPwd = mask.querySelector('[data-field="confirm"]').value;
+        if (!oldPwd) { window.toast('请输入原密码', 'error'); return; }
+        if (newPwd !== confirmPwd) { window.toast('两次输入的新密码不一致', 'error'); return; }
+        if (newPwd.length < 10 || newPwd.length > 128 || !/[A-Za-z]/.test(newPwd) || !/\d/.test(newPwd)) {
+          window.toast('新密码需 10-128 位且同时包含字母和数字', 'error'); return;
+        }
+        try {
+          await API.post('/api/auth/change-password', { oldPassword: oldPwd, newPassword: newPwd });
+          done(true);
+          window.toast('密码已修改，请使用新密码重新登录', 'ok');
+          setTimeout(function () { window.location.href = window.appPath('index.html'); }, 800);
+        } catch (e) {
+          window.toast(e.message || '修改失败', 'error');
+        }
+      });
+      mask.addEventListener('click', function (e) { if (e.target === mask) done(false); });
+      document.addEventListener('keydown', function onKey(e) {
+        if (!mask.parentNode) { document.removeEventListener('keydown', onKey); return; }
+        if (e.key === 'Escape') done(false);
+      });
+    });
   };
 
   window.logout = async function () {

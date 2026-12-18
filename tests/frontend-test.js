@@ -265,6 +265,16 @@ async function main() {
   check('未加载格式化模块时退化为转义',
     uiBox.highlightSql('<b>') === '&lt;b&gt;', uiBox.highlightSql('<b>'));
 
+  check('提供修改密码弹窗函数', typeof uiBox.showChangePassword === 'function');
+  const consoleHtml = fs.readFileSync(path.join(__dirname, '..', 'webroot', 'console.html'), 'utf8');
+  const adminHtml = fs.readFileSync(path.join(__dirname, '..', 'webroot', 'admin.html'), 'utf8');
+  check('执行台有修改密码按钮', consoleHtml.includes('id="changePwdBtn"'));
+  check('管理后台有修改密码按钮', adminHtml.includes('id="changePwdBtn"'));
+  check('console.js 绑定修改密码按钮',
+    fs.readFileSync(path.join(JS_DIR, 'console.js'), 'utf8').includes("'changePwdBtn'"));
+  check('admin.js 绑定修改密码按钮',
+    fs.readFileSync(path.join(JS_DIR, 'admin.js'), 'utf8').includes("'changePwdBtn'"));
+
   console.log('\n结果：' + passed + ' 通过，' + failed + ' 失败');
   if (failed) process.exit(1);
 }

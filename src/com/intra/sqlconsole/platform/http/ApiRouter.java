@@ -87,6 +87,7 @@ public final class ApiRouter implements HttpHandler {
 
         if ("/api/auth/login".equals(p) && "POST".equals(m)) return app.auth.login(req);
         if ("/api/auth/logout".equals(p) && "POST".equals(m)) return app.auth.logout(req);
+        if ("/api/auth/change-password".equals(p) && "POST".equals(m)) return app.auth.changePassword(req);
         if ("/api/auth/me".equals(p) && "GET".equals(m)) return app.auth.me(req);
         if ("/api/databases".equals(p) && "GET".equals(m)) return app.executions.databases(req);
 

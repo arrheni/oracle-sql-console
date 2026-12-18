@@ -402,6 +402,7 @@
     renderGuard();
   });
   document.getElementById('logoutBtn').addEventListener('click', window.logout);
+  document.getElementById('changePwdBtn').addEventListener('click', window.showChangePassword);
 
   executeBtn.addEventListener('click', function () {
     submit(input.value, dbSelect.value, 1, true);

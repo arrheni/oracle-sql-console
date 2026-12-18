@@ -486,6 +486,9 @@ pre.sql-block {
 .modal.wide { width: min(1180px, 94vw); max-height: 90vh; }
 .modal h2 { margin: 0 0 14px; font-size: 17px; }
 .modal .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.form-grid { display: grid; gap: 2px; }
+.form-grid label { margin-top: 10px; }
+.form-grid input { width: 100%; box-sizing: border-box; }
 .sql-head { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; flex-wrap: wrap; }
 .sql-head .spacer { flex: 1; }
 .toast {

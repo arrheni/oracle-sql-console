@@ -429,6 +429,35 @@ public final class HttpAuditTest {
                 call("GET", "/api/admin/archive/logs?logId=" + archivedId, null, cookie, false), "按ID查归档");
         check("归档支持按记录 ID 精确查询", total(byId) == 1 && rows(byId).size() == 1,
                 String.valueOf(byId.get("total")));
+
+        // ---------------- 用户自助改密码（放在最后：改密会失效全部会话） ----------------
+        Resp badOld = call("POST", "/api/auth/change-password",
+                "{\"oldPassword\":\"WrongOld@123\",\"newPassword\":\"NewPass@2026\"}", cookie, true);
+        check("改密码旧口令错误被拒", badOld.code == 401, badOld.code + " " + badOld.body);
+
+        Resp weakNew = call("POST", "/api/auth/change-password",
+                "{\"oldPassword\":\"Admin@123456\",\"newPassword\":\"simple\"}", cookie, true);
+        check("改密码新口令强度不足被拒", weakNew.code == 400, weakNew.code + " " + weakNew.body);
+
+        Resp changed = call("POST", "/api/auth/change-password",
+                "{\"oldPassword\":\"Admin@123456\",\"newPassword\":\"NewPass@2026\"}", cookie, true);
+        Map<String, Object> changedBody = asObject(changed, "改密结果");
+        check("改密码成功", changed.code == 200 && Boolean.TRUE.equals(changedBody.get("passwordChanged")),
+                changed.code + " " + changed.body);
+        check("改密失效了会话", number(changedBody.get("sessionsInvalidated")) >= 1,
+                String.valueOf(changedBody.get("sessionsInvalidated")));
+        check("改密响应清除了 Cookie", changed.setCookie != null && changed.setCookie.contains("Max-Age=0"),
+                String.valueOf(changed.setCookie));
+
+        Resp meAfterChange = call("GET", "/api/auth/me", null, cookie, false);
+        check("改密后旧会话立即失效", meAfterChange.code == 401,
+                meAfterChange.code + " " + meAfterChange.body);
+        Resp reloginOld = call("POST", "/api/auth/login",
+                "{\"username\":\"admin\",\"password\":\"Admin@123456\"}", null, true);
+        check("旧口令无法登录", reloginOld.code == 401, reloginOld.code + " " + reloginOld.body);
+        Resp reloginNew = call("POST", "/api/auth/login",
+                "{\"username\":\"admin\",\"password\":\"NewPass@2026\"}", null, true);
+        check("新口令可以登录", reloginNew.code == 200, reloginNew.code + " " + reloginNew.body);
     }
 
     // ---------------------------------------------------------------- 断言工具
@@ -1003,13 +1032,19 @@ public final class HttpAuditTest {
             return 1;
         }
         if (u.startsWith("UPDATE APP_USERS")) {
-            // UserRepository.update: SET DISPLAY_NAME=?, USER_ROLE=?, IS_ENABLED=? ... WHERE USERNAME=?
-            String name = String.valueOf(params.get(4));
+            // 两种 UPDATE 靠绑定参数个数区分：
+            //   updatePassword: SET PASSWORD_HASH=? ... WHERE USERNAME=?  → 2 个参数
+            //   update:         SET DISPLAY_NAME=?,USER_ROLE=?,IS_ENABLED=? ... WHERE USERNAME=? → 4 个
+            String name = params.size() >= 4 ? String.valueOf(params.get(4)) : String.valueOf(params.get(2));
             for (Map<String, Object> user : USERS) {
                 if (name.equalsIgnoreCase(String.valueOf(user.get("USERNAME")))) {
-                    user.put("DISPLAY_NAME", params.get(1));
-                    user.put("USER_ROLE", params.get(2));
-                    user.put("IS_ENABLED", params.get(3));
+                    if (params.size() >= 4) {
+                        user.put("DISPLAY_NAME", params.get(1));
+                        user.put("USER_ROLE", params.get(2));
+                        user.put("IS_ENABLED", params.get(3));
+                    } else {
+                        user.put("PASSWORD_HASH", params.get(1));
+                    }
                     return 1;
                 }
             }

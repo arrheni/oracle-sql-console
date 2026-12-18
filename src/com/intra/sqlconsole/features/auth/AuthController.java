@@ -42,6 +42,17 @@ public final class AuthController {
         return Response.ok(Maps.of("ok", true)).cookie(name + "=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict");
     }
 
+    public Response changePassword(Request req) {
+        Map<String, Object> body = HttpSupport.body(req);
+        String oldPassword = Validator.str(body, "oldPassword", 128);
+        String newPassword = Validator.password(Validator.str(body, "newPassword", 128));
+        // username 只取会话，绝不信任请求体——防止越权改他人口令
+        int killed = service.changePassword(req.username(), oldPassword, newPassword, req.clientIp);
+        String name = config.get("security.cookie.name", "DSC_SESSION");
+        return Response.ok(Maps.of("passwordChanged", true, "sessionsInvalidated", killed))
+                .cookie(name + "=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict");
+    }
+
     public Response me(Request req) {
         if (req.session == null) {
             throw new AppException(ErrorCode.UNAUTHORIZED, "未登录或会话已过期");

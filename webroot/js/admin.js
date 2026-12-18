@@ -446,6 +446,7 @@
   });
 
   document.getElementById('logoutBtn').addEventListener('click', window.logout);
+  document.getElementById('changePwdBtn').addEventListener('click', window.showChangePassword);
 
   Array.prototype.forEach.call(document.querySelectorAll('#statRange [data-range]'), function (btn) {
     btn.addEventListener('click', function () {
